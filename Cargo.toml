@@ -1,0 +1,19 @@
+[package]
+name = "unclause"
+version = "1.0.0"
+edition = "2021"
+description = "Offline contract, Terms-of-Service, and itemized medical/vendor invoice auditor in Rust"
+license = "MIT"
+repository = "https://github.com/Uhudsavasindankacanokcu2/unclause"
+readme = "README.md"
+keywords = ["contract", "legal", "invoice", "audit", "mcp"]
+categories = ["command-line-utilities", "text-processing"]
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
