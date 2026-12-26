@@ -1,0 +1,13 @@
+{
+  "name": "unclause",
+  "version": "1.0.0",
+  "description": "Offline contract, Terms-of-Service, and itemized medical/vendor invoice auditor in Rust",
+  "author": {
+    "name": "Berkan Sal",
+    "url": "https://github.com/Uhudsavasindankacanokcu2"
+  },
+  "repository": "https://github.com/Uhudsavasindankacanokcu2/unclause",
+  "license": "MIT",
+  "keywords": ["contract", "redline", "tos", "invoice", "sarif", "mcp"],
+  "mcpServers": "./mcp_config.json"
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "unclause": {
+      "command": "unclause",
+      "args": ["mcp"]
+    }
+  }
+}

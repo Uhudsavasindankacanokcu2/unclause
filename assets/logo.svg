@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="unclause logo">
+  <rect width="256" height="256" rx="48" fill="#110E1A" />
+  <rect x="56" y="42" width="144" height="172" rx="16" fill="none" stroke="#38BDF8" stroke-width="10" />
+  <line x1="84" y1="88" x2="172" y2="88" stroke="#94A3B8" stroke-width="10" stroke-linecap="round" />
+  <line x1="84" y1="126" x2="172" y2="126" stroke="#F97316" stroke-width="10" stroke-linecap="round" />
+  <line x1="76" y1="138" x2="180" y2="114" stroke="#EF4444" stroke-width="10" stroke-linecap="round" />
+  <line x1="84" y1="164" x2="148" y2="164" stroke="#34D399" stroke-width="10" stroke-linecap="round" />
+</svg>

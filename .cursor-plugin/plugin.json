@@ -1,0 +1,12 @@
+{
+  "name": "unclause",
+  "version": "1.0.0",
+  "description": "Offline contract, Terms-of-Service, and itemized invoice auditor",
+  "author": {
+    "name": "Berkan Sal",
+    "url": "https://github.com/Uhudsavasindankacanokcu2"
+  },
+  "repository": "https://github.com/Uhudsavasindankacanokcu2/unclause",
+  "license": "MIT",
+  "mcpServers": "./mcp_config.json"
+}

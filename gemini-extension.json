@@ -1,0 +1,6 @@
+{
+  "name": "unclause",
+  "version": "1.0.0",
+  "description": "Offline contract, Terms-of-Service, and itemized bill auditor",
+  "contextFileName": "rules/AGENTS.md"
+}

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="unclause — Offline Contract, ToS, and Invoice Auditor">
+  <defs>
+    <linearGradient id="uc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D0B12" />
+      <stop offset="100%" stop-color="#171421" />
+    </linearGradient>
+    <linearGradient id="uc-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F97316" />
+      <stop offset="60%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="16" fill="url(#uc-bg)" />
+  <rect x="1" y="1" width="1198" height="318" rx="15" fill="none" stroke="#272235" stroke-width="2" />
+  <rect x="56" y="42" width="112" height="4" rx="2" fill="url(#uc-bar)" />
+
+  <g transform="translate(848, 52)">
+    <rect x="0" y="0" width="296" height="216" rx="12" fill="#120F1B" stroke="#2D2640" stroke-width="1.5" />
+    <text x="18" y="28" fill="#94A3B8" font-family="ui-monospace, Menlo, monospace" font-size="11">$ unclause scan msa.docx</text>
+    <rect x="18" y="42" width="260" height="32" rx="6" fill="#2A1317" stroke="#7F1D1D" />
+    <text x="28" y="62" fill="#FCA5A5" font-family="ui-monospace, monospace" font-size="11">[CRIT] SAAS-01 AI training grant</text>
+    <rect x="18" y="84" width="260" height="32" rx="6" fill="#2A1C12" stroke="#9A3412" />
+    <text x="28" y="104" fill="#FDBA74" font-family="ui-monospace, monospace" font-size="11">[HIGH] DISP-01 no 30d opt-out</text>
+    <rect x="18" y="126" width="260" height="32" rx="6" fill="#0F261E" stroke="#065F46" />
+    <text x="28" y="146" fill="#6EE7B7" font-family="ui-monospace, monospace" font-size="11">[OK]   EMP-01 § 2870 carve-out</text>
+    <rect x="18" y="168" width="260" height="32" rx="6" fill="#101B2D" stroke="#1E3A5F" />
+    <text x="28" y="188" fill="#7DD3FC" font-family="ui-monospace, monospace" font-size="11">BILL-UNBUNDLE: -$95.00 (80048)</text>
+  </g>
+
+  <text x="56" y="84" fill="#F97316" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" letter-spacing="2" font-weight="600">OFFLINE RUST · DOCX · PDF · HTML · CSV · SARIF · MCP</text>
+  <text x="56" y="150" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="60" font-weight="700" letter-spacing="-1.5">unclause</text>
+  <text x="56" y="196" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="400">Offline contract, Terms-of-Service, and invoice auditor</text>
+  <text x="56" y="228" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="17">36 clause rules with statutory carve-out suppression, rights-shift diffs, and NCCI bill checks.</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">
+    <rect x="56" y="256" width="122" height="28" rx="6" fill="#120F1B" stroke="#2D2640" />
+    <text x="72" y="274" fill="#F97316">0 crates</text>
+    <rect x="190" y="256" width="150" height="28" rx="6" fill="#120F1B" stroke="#2D2640" />
+    <text x="206" y="274" fill="#38BDF8">36 clause rules</text>
+    <rect x="352" y="256" width="166" height="28" rx="6" fill="#120F1B" stroke="#2D2640" />
+    <text x="368" y="274" fill="#34D399">NCCI bill audit</text>
+    <rect x="530" y="256" width="154" height="28" rx="6" fill="#120F1B" stroke="#2D2640" />
+    <text x="546" y="274" fill="#FCA5A5">SARIF + MCP</text>
+  </g>
+</svg>
