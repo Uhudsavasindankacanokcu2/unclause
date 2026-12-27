@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::json::escape_json;
-use crate::rules::{audit_text, Finding};
+use crate::playbook::Playbook;
+use crate::rules::{audit_text_with_playbook, Finding};
 
 #[derive(Debug, Clone)]
 pub struct RightsDiff {
@@ -16,23 +17,37 @@ pub struct RightsDiff {
 }
 
 pub fn diff_contracts(old_text: &str, new_text: &str) -> RightsDiff {
-    let old_rep = audit_text(old_text);
-    let new_rep = audit_text(new_text);
+    diff_contracts_with_playbook(old_text, new_text, None)
+}
 
-    let old_map: BTreeMap<&str, &Finding> =
-        old_rep.findings.iter().map(|f| (f.rule_id, f)).collect();
-    let new_map: BTreeMap<&str, &Finding> =
-        new_rep.findings.iter().map(|f| (f.rule_id, f)).collect();
+pub fn diff_contracts_with_playbook(
+    old_text: &str,
+    new_text: &str,
+    playbook: Option<&Playbook>,
+) -> RightsDiff {
+    let old_rep = audit_text_with_playbook(old_text, playbook);
+    let new_rep = audit_text_with_playbook(new_text, playbook);
+
+    let old_map: BTreeMap<&str, &Finding> = old_rep
+        .findings
+        .iter()
+        .map(|f| (f.rule_id.as_str(), f))
+        .collect();
+    let new_map: BTreeMap<&str, &Finding> = new_rep
+        .findings
+        .iter()
+        .map(|f| (f.rule_id.as_str(), f))
+        .collect();
 
     let mut added_hazards = Vec::new();
     for f in &new_rep.findings {
-        if !old_map.contains_key(f.rule_id) {
+        if !old_map.contains_key(f.rule_id.as_str()) {
             added_hazards.push(f.clone());
         }
     }
     let mut removed_hazards = Vec::new();
     for f in &old_rep.findings {
-        if !new_map.contains_key(f.rule_id) {
+        if !new_map.contains_key(f.rule_id.as_str()) {
             removed_hazards.push(f.clone());
         }
     }
@@ -53,10 +68,16 @@ fn detect_modal_shifts(old_text: &str, new_text: &str) -> Vec<String> {
     let old_l = old_text.to_lowercase();
     let new_l = new_text.to_lowercase();
     let checks: &[(&str, &str)] = &[
-        ("sole discretion", "increased unilateral 'sole discretion' authority"),
+        (
+            "sole discretion",
+            "increased unilateral 'sole discretion' authority",
+        ),
         ("without notice", "added 'without notice' power"),
         ("irrevocable", "added 'irrevocable' grant/waiver"),
-        ("binding arbitration", "introduced binding arbitration language"),
+        (
+            "binding arbitration",
+            "introduced binding arbitration language",
+        ),
         ("class action", "introduced class-action waiver language"),
         ("machine learning", "introduced ML/AI data clause"),
     ];
@@ -122,10 +143,10 @@ impl RightsDiff {
                 .map(|f| {
                     format!(
                         "{{\"rule_id\":{},\"severity\":{},\"line\":{},\"title\":{}}}",
-                        escape_json(f.rule_id),
+                        escape_json(&f.rule_id),
                         escape_json(f.severity.as_str()),
                         f.line,
-                        escape_json(f.title)
+                        escape_json(&f.title)
                     )
                 })
                 .collect();
@@ -149,10 +170,10 @@ impl RightsDiff {
             added_html.push_str(&format!(
                 "<div class=\"item bad\"><strong>[{}] {}</strong> (line {}) — {}<br/><small>{}</small></div>\n",
                 f.severity.as_str(),
-                esc(f.rule_id),
+                esc(&f.rule_id),
                 f.line,
-                esc(f.title),
-                esc(f.redline)
+                esc(&f.title),
+                esc(&f.redline)
             ));
         }
         if added_html.is_empty() {
@@ -163,8 +184,8 @@ impl RightsDiff {
             removed_html.push_str(&format!(
                 "<div class=\"item good\"><strong>[{}] {}</strong> — {}</div>\n",
                 f.severity.as_str(),
-                esc(f.rule_id),
-                esc(f.title)
+                esc(&f.rule_id),
+                esc(&f.title)
             ));
         }
         if removed_html.is_empty() {

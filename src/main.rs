@@ -4,39 +4,41 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 use unclause::bill::audit_bill_csv;
-use unclause::diff::diff_contracts;
+use unclause::diff::diff_contracts_with_playbook;
 use unclause::hook::run_stop_hook;
 use unclause::ingest::load_document_text;
 use unclause::mcp::serve_stdio;
+use unclause::playbook::Playbook;
 use unclause::redline::{
     format_redline_markdown, format_report_human, format_report_json, format_report_sarif,
 };
-use unclause::rules::{audit_text, Severity, RULES};
+use unclause::rules::{audit_text_with_playbook, Severity, RULES};
 use unclause::selftest::{run_bench, run_selftest};
 
-const VERSION: &str = "1.0.0";
+const VERSION: &str = "1.1.0";
 
 fn print_help() {
     println!(
-        "unclause {VERSION} — Offline contract, Terms-of-Service, and itemized bill auditor
+        "unclause {VERSION} - Offline contract, Terms-of-Service, and itemized bill auditor
 
 USAGE:
   unclause <COMMAND> [ARGS]
 
 COMMANDS:
-  scan <FILE> [--format text|json|sarif] [--fail-on low|medium|high|critical]
-                        Audit a .txt, .md, .html, .docx, or .pdf document across 36 rules
-  redline <FILE> [--format md|json] [-o <OUT>]
+  scan <FILE> [--rules <PLAYBOOK.json|.toml>] [--format text|json|sarif] [--fail-on low|medium|high|critical]
+                        Audit a .txt, .md, .html, .docx, or .pdf document across 44 US/EU/UK rules
+  redline <FILE> [--rules <PLAYBOOK.json|.toml>] [--format md|json] [-o <OUT>]
                         Generate counter-redline replacement language and statutory notes
-  diff <OLD> <NEW> [--html <OUT.html>] [--json]
+  diff <OLD> <NEW> [--rules <PLAYBOOK.json|.toml>] [--html <OUT.html>] [--json]
                         Compare two contract/ToS revisions for rights shifts and new hazards
   bill <INVOICE.csv> [--dispute-letter] [--json]
                         Audit medical or vendor CSV bills for duplicates, math errors, NCCI unbundling, and markups
-  rules                 List all 36 built-in clause rules with severities and statutory references
+  rules [--rules <PLAYBOOK.json|.toml>]
+                        List all 44 built-in clause rules (plus optional custom playbook overlay)
   hook stop [--fail-on high|critical]
                         Stop-hook verifier reading JSON/text from stdin
   mcp                   Run stdio JSON-RPC 2.0 MCP server
-  selftest              Run 18 built-in verification tests
+  selftest              Run 22 built-in verification tests
   bench                 Run contract scan and invoice audit benchmark
 
 FLAGS:
@@ -68,7 +70,7 @@ fn main() {
         "redline" => cmd_redline(rest),
         "diff" => cmd_diff(rest),
         "bill" => cmd_bill(rest),
-        "rules" => cmd_rules(),
+        "rules" => cmd_rules(rest),
         "hook" => cmd_hook(rest),
         "mcp" => match serve_stdio() {
             Ok(()) => 0,
@@ -115,13 +117,31 @@ fn parse_severity(s: &str) -> Option<Severity> {
     }
 }
 
+fn load_playbook_opt(path: Option<&str>) -> Result<Option<Playbook>, i32> {
+    let Some(p) = path else {
+        return Ok(None);
+    };
+    match Playbook::load_file(Path::new(p)) {
+        Ok(pb) => Ok(Some(pb)),
+        Err(e) => {
+            eprintln!("{}", e);
+            Err(1)
+        }
+    }
+}
+
 fn cmd_scan(args: &[String]) -> i32 {
     let mut file: Option<String> = None;
+    let mut rules_path: Option<String> = None;
     let mut fmt = String::from("text");
     let mut fail_on: Option<Severity> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--rules" if i + 1 < args.len() => {
+                rules_path = Some(args[i + 1].clone());
+                i += 2;
+            }
             "--format" | "-f" if i + 1 < args.len() => {
                 fmt = args[i + 1].to_lowercase();
                 i += 2;
@@ -142,8 +162,12 @@ fn cmd_scan(args: &[String]) -> i32 {
         }
     }
     let Some(path_str) = file else {
-        eprintln!("usage: unclause scan <FILE> [--format text|json|sarif] [--fail-on high]");
+        eprintln!("usage: unclause scan <FILE> [--rules playbook.json|.toml] [--format text|json|sarif] [--fail-on high]");
         return 2;
+    };
+    let pb = match load_playbook_opt(rules_path.as_deref()) {
+        Ok(p) => p,
+        Err(c) => return c,
     };
     let text = match load_document_text(Path::new(&path_str)) {
         Ok(t) => t,
@@ -152,7 +176,7 @@ fn cmd_scan(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let rep = audit_text(&text);
+    let rep = audit_text_with_playbook(&text, pb.as_ref());
     match fmt.as_str() {
         "json" => println!("{}", format_report_json(&path_str, &rep)),
         "sarif" => println!("{}", format_report_sarif(&path_str, &rep)),
@@ -168,11 +192,16 @@ fn cmd_scan(args: &[String]) -> i32 {
 
 fn cmd_redline(args: &[String]) -> i32 {
     let mut file: Option<String> = None;
+    let mut rules_path: Option<String> = None;
     let mut fmt = String::from("md");
     let mut out_path: Option<PathBuf> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--rules" if i + 1 < args.len() => {
+                rules_path = Some(args[i + 1].clone());
+                i += 2;
+            }
             "--format" | "-f" if i + 1 < args.len() => {
                 fmt = args[i + 1].to_lowercase();
                 i += 2;
@@ -193,8 +222,12 @@ fn cmd_redline(args: &[String]) -> i32 {
         }
     }
     let Some(path_str) = file else {
-        eprintln!("usage: unclause redline <FILE> [--format md|json] [-o OUT]");
+        eprintln!("usage: unclause redline <FILE> [--rules playbook.json|.toml] [--format md|json] [-o OUT]");
         return 2;
+    };
+    let pb = match load_playbook_opt(rules_path.as_deref()) {
+        Ok(p) => p,
+        Err(c) => return c,
     };
     let text = match load_document_text(Path::new(&path_str)) {
         Ok(t) => t,
@@ -203,7 +236,7 @@ fn cmd_redline(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let rep = audit_text(&text);
+    let rep = audit_text_with_playbook(&text, pb.as_ref());
     let content = if fmt == "json" {
         format_report_json(&path_str, &rep)
     } else {
@@ -223,11 +256,16 @@ fn cmd_redline(args: &[String]) -> i32 {
 
 fn cmd_diff(args: &[String]) -> i32 {
     let mut files = Vec::new();
+    let mut rules_path: Option<String> = None;
     let mut html_out: Option<PathBuf> = None;
     let mut json_out = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--rules" if i + 1 < args.len() => {
+                rules_path = Some(args[i + 1].clone());
+                i += 2;
+            }
             "--html" if i + 1 < args.len() => {
                 html_out = Some(PathBuf::from(&args[i + 1]));
                 i += 2;
@@ -243,9 +281,13 @@ fn cmd_diff(args: &[String]) -> i32 {
         }
     }
     if files.len() < 2 {
-        eprintln!("usage: unclause diff <OLD> <NEW> [--html out.html] [--json]");
+        eprintln!("usage: unclause diff <OLD> <NEW> [--rules playbook.json|.toml] [--html out.html] [--json]");
         return 2;
     }
+    let pb = match load_playbook_opt(rules_path.as_deref()) {
+        Ok(p) => p,
+        Err(c) => return c,
+    };
     let old_t = match load_document_text(Path::new(&files[0])) {
         Ok(t) => t,
         Err(e) => {
@@ -260,7 +302,7 @@ fn cmd_diff(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let d = diff_contracts(&old_t, &new_t);
+    let d = diff_contracts_with_playbook(&old_t, &new_t, pb.as_ref());
     if let Some(p) = html_out {
         if let Err(e) = fs::write(&p, d.render_html(&files[0], &files[1])) {
             eprintln!("failed to write {}: {}", p.display(), e);
@@ -310,16 +352,45 @@ fn cmd_bill(args: &[String]) -> i32 {
     0
 }
 
-fn cmd_rules() -> i32 {
+fn cmd_rules(args: &[String]) -> i32 {
+    let mut rules_path: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--rules" && i + 1 < args.len() {
+            rules_path = Some(args[i + 1].clone());
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    let pb = match load_playbook_opt(rules_path.as_deref()) {
+        Ok(p) => p,
+        Err(c) => return c,
+    };
     for r in RULES {
+        let disabled = pb.as_ref().is_some_and(|p| p.disable.contains(r.id));
+        let mark = if disabled { " [DISABLED]" } else { "" };
         println!(
-            "{:<8} [{:<8}] ({:<10}) {}  [{}]",
+            "{:<8} [{:<8}] ({:<11}) {}  [{}]{}",
             r.id,
             r.severity.as_str(),
             r.family,
             r.title,
-            r.statute
+            r.statute,
+            mark
         );
+    }
+    if let Some(p) = pb {
+        for r in &p.rules {
+            println!(
+                "{:<8} [{:<8}] ({:<11}) {}  [{}] (custom)",
+                r.id,
+                r.severity.as_str(),
+                r.family,
+                r.title,
+                r.statute
+            );
+        }
     }
     0
 }

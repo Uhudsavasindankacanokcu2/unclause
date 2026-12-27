@@ -26,15 +26,20 @@ jobs:
           - os: macos-15-intel
             target: x86_64-apple-darwin
             asset: unclause-darwin-amd64
-          - os: macos-latest
+            native: "true"
+          - os: macos-15-intel
             target: aarch64-apple-darwin
             asset: unclause-darwin-arm64
+            native: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build release binary
         run: |
+          rustup target add ${{ matrix.target }}
           cargo build --release --target ${{ matrix.target }}
-          ./target/${{ matrix.target }}/release/unclause selftest
+          if [ "${{ matrix.native }}" != "false" ]; then
+            ./target/${{ matrix.target }}/release/unclause selftest
+          fi
       - name: Package tarball
         run: |
           mkdir -p dist

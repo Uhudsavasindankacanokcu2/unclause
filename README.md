@@ -8,7 +8,7 @@ It reads `.txt`, `.md`, `.html`, `.docx` (ZIP + clean-room RFC 1951 inflate), `.
 
 ## What it catches
 
-- **36 clause rules with carve-out suppression (`src/rules.rs`):** Checks employment (`EMP-01..08`), SaaS/AI (`SAAS-01..08`), dispute resolution (`DISP-01..07`), finance/leases (`FIN-01..07`), and privacy (`PRIV-01..06`). Suppresses false positives when an explicit statutory carve-out or negation is present in the same clause (for example, `Cal. Lab. Code § 2870` on IP assignment, `"will not use Customer Data to train"` on AI clauses, `"opt out within 30 days"` on arbitration, or NLRA/SEC whistleblower carve-outs on non-disparagement).
+- **44 clause rules with carve-out suppression & custom playbooks (`src/rules.rs`, `src/playbook.rs`):** Checks employment (`EMP-01..08`), SaaS/AI (`SAAS-01..08`), dispute resolution (`DISP-01..07`), finance/leases (`FIN-01..07`), privacy (`PRIV-01..06`), and EU/UK Unfair Contract Terms (`EU-01..08`, Directive 93/13/EEC & UK CRA 2015). Supports `--rules <playbook.json|.toml>` overlays to add corporate rules or disable built-in rules. Suppresses false positives when an explicit statutory carve-out or negation is present in the same clause (for example, `Cal. Lab. Code § 2870` on IP assignment, `"will not use Customer Data to train"` on AI clauses, `"opt out within 30 days"` on arbitration, `"does not affect your statutory rights"` on EU/UK warranties, or NLRA/SEC whistleblower carve-outs on non-disparagement).
 - **Counter-redlines & SARIF (`unclause redline`, `unclause scan --format sarif`):** Emits replacement wording with statutory references in Markdown, JSON, or SARIF 2.1.0.
 - **Rights-shift diffing (`unclause diff old new --html out.html`):** Compares two contract or ToS versions, computes the risk-score delta, and isolates newly introduced hazards and modal shifts (`sole discretion`, `without notice`, `irrevocable`).
 - **Medical & vendor bill auditing (`unclause bill invoice.csv --dispute-letter`):** Detects duplicate CPT/SKU entries (`BILL-DUP`, respecting `-59`/`-25`/`-76`/`-77`/`-91` distinct-procedure modifiers), `qty * unit_price != total` arithmetic errors (`BILL-MATH`), NCCI-style unbundled CPT pairs (`BILL-UNBUNDLE`, such as `80053` + `80048`/`82947`), and >3x CMS Medicare national benchmark markups (`BILL-UPCODE`), generating an itemized dispute letter with dollar totals.
@@ -30,7 +30,10 @@ unclause diff tos-2025.html tos-2026.html --html rights-shift.html
 unclause bill er-statement.csv
 unclause bill er-statement.csv --dispute-letter
 
-# List all 36 built-in rules
+# Audit with a custom JSON/TOML corporate playbook
+unclause scan vendor-msa.pdf --rules corp-playbook.toml --format sarif --fail-on high
+
+# List all 44 built-in rules (plus optional overlay)
 unclause rules
 ```
 
@@ -67,14 +70,14 @@ make install
 
 | Command | Purpose |
 | :--- | :--- |
-| `unclause scan <FILE> [--format text\|json\|sarif] [--fail-on low\|medium\|high\|critical]` | Audit `.txt`, `.md`, `.html`, `.docx`, or `.pdf` across 36 rules |
-| `unclause redline <FILE> [--format md\|json] [-o OUT]` | Generate counter-redline clauses and statutory notes |
-| `unclause diff <OLD> <NEW> [--html OUT.html] [--json]` | Diff two revisions for risk deltas and modal shifts |
+| `unclause scan <FILE> [--rules PLAYBOOK] [--format text\|json\|sarif] [--fail-on low\|medium\|high\|critical]` | Audit `.txt`, `.md`, `.html`, `.docx`, or `.pdf` across 44 rules |
+| `unclause redline <FILE> [--rules PLAYBOOK] [--format md\|json] [-o OUT]` | Generate counter-redline clauses and statutory notes |
+| `unclause diff <OLD> <NEW> [--rules PLAYBOOK] [--html OUT.html] [--json]` | Diff two revisions for risk deltas and modal shifts |
 | `unclause bill <INVOICE.csv> [--dispute-letter] [--json]` | Audit itemized CSV bills for duplicates, math, unbundling, and markups |
-| `unclause rules` | Print all 36 clause rules and statutory citations |
+| `unclause rules [--rules PLAYBOOK]` | Print all 44 clause rules and statutory citations |
 | `unclause hook stop [--fail-on high\|critical]` | Stop-hook check on stdin JSON/text |
 | `unclause mcp` | Start stdio JSON-RPC 2.0 MCP server |
-| `unclause selftest` | Run 18 built-in tests |
+| `unclause selftest` | Run 22 built-in tests |
 | `unclause bench` | Run contract and invoice benchmarks |
 
 ## Verification

@@ -85,7 +85,10 @@ fn starts_with_numbered_clause(s: &str) -> bool {
     while i < bytes.len() && bytes[i].is_ascii_digit() {
         i += 1;
     }
-    i > 0 && i <= 3 && bytes.get(i).copied() == Some(b'.') && bytes.get(i + 1).copied() == Some(b' ')
+    i > 0
+        && i <= 3
+        && bytes.get(i).copied() == Some(b'.')
+        && bytes.get(i + 1).copied() == Some(b' ')
 }
 
 pub fn strip_html(html: &str) -> String {
@@ -237,7 +240,9 @@ fn extract_docx_xml_paragraphs(xml: &str) -> String {
         let Some(t_end) = rest[content_start..].find("</w:t>") else {
             break;
         };
-        out.push_str(&decode_xml_entities(&rest[content_start..content_start + t_end]));
+        out.push_str(&decode_xml_entities(
+            &rest[content_start..content_start + t_end],
+        ));
         pos += content_start + t_end + 6;
     }
     out

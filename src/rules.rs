@@ -1,6 +1,8 @@
-//! 36 deterministic contract & Terms-of-Service clause analyzers with statutory carve-out FP suppression.
+//! 44 deterministic contract & Terms-of-Service clause analyzers (US + EU/UK 93/13/EEC)
+//! with statutory carve-out FP suppression and optional custom JSON/TOML playbook overlays.
 
 use crate::ingest::{split_clauses, ClauseChunk};
+use crate::playbook::Playbook;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {
@@ -53,15 +55,15 @@ pub struct ClauseRule {
 
 #[derive(Debug, Clone)]
 pub struct Finding {
-    pub rule_id: &'static str,
-    pub family: &'static str,
-    pub title: &'static str,
+    pub rule_id: String,
+    pub family: String,
+    pub title: String,
     pub severity: Severity,
     pub line: usize,
     pub excerpt: String,
-    pub explanation: &'static str,
-    pub redline: &'static str,
-    pub statute: &'static str,
+    pub explanation: String,
+    pub redline: String,
+    pub statute: String,
 }
 
 #[derive(Debug, Clone)]
@@ -608,21 +610,175 @@ pub static RULES: &[ClauseRule] = &[
         redline: "Restrict affiliate access strictly to entities providing contracted services under equivalent confidentiality and security obligations.",
         statute: "GDPR Art. 5(1)(b) purpose limitation",
     },
+    // ==================== EU / UK UNFAIR CONTRACT TERMS (EU-01..08) ====================
+    ClauseRule {
+        id: "EU-01",
+        family: "eu_consumer",
+        title: "Unilateral price increase without penalty-free termination right",
+        severity: Severity::High,
+        required_groups: &[
+            &["increase prices", "modify fees", "change pricing", "adjust subscription fees"],
+            &["at any time", "sole discretion", "without consent", "effective immediately"],
+        ],
+        suppress_if_any: &[
+            "right to cancel",
+            "terminate without penalty",
+            "free of charge",
+            "30 days prior written notice",
+        ],
+        explanation: "Raises contract prices unilaterally without giving the customer a right to cancel penalty-free.",
+        redline: "Provide at least 30 days written notice before any price increase and grant the customer an unconditional right to terminate free of charge prior to the effective date.",
+        statute: "EU Directive 93/13/EEC Annex 1(l); UK Consumer Rights Act 2015 Sch. 2 para. 12",
+    },
+    ClauseRule {
+        id: "EU-02",
+        family: "eu_consumer",
+        title: "Incorporation of hidden or unprovided terms by reference",
+        severity: Severity::High,
+        required_groups: &[
+            &["incorporated by reference", "terms available upon request", "additional policies posted"],
+            &["binding", "deemed accepted", "agree to be bound", "without prior notice"],
+        ],
+        suppress_if_any: &["provided prior to execution", "attached as an exhibit"],
+        explanation: "Irrevocably binds a party to external policies they had no real opportunity to inspect before signing.",
+        redline: "Attach all incorporated policies at signing and state that subsequent URL updates do not materially reduce customer rights without written consent.",
+        statute: "EU Directive 93/13/EEC Annex 1(i); UK CRA 2015 Sch. 2 para. 10",
+    },
+    ClauseRule {
+        id: "EU-03",
+        family: "eu_consumer",
+        title: "Disproportionate cancellation forfeiture without reciprocal vendor penalty",
+        severity: Severity::High,
+        required_groups: &[
+            &["non-refundable deposit", "forfeit all sums paid", "retain all prepayments", "cancellation fee of 100%"],
+            &["if customer cancels", "upon cancellation", "even if we cancel", "no refund under any circumstances"],
+        ],
+        suppress_if_any: &["pro-rata refund", "reciprocal compensation", "equivalent compensation"],
+        explanation: "Forfeits full prepayments on cancellation without providing reciprocal compensation if the vendor cancels.",
+        redline: "Limit cancellation charges to verifiable out-of-pocket costs and provide full pro-rata refund plus reciprocal remedies if the supplier cancels.",
+        statute: "EU Directive 93/13/EEC Annex 1(d), (e); UK CRA 2015 Sch. 2 para. 4-6",
+    },
+    ClauseRule {
+        id: "EU-04",
+        family: "eu_consumer",
+        title: "Exclusion of mandatory statutory warranty or conformity remedies",
+        severity: Severity::Critical,
+        required_groups: &[
+            &["exclude all warranties", "no statutory warranty", "waive all legal guarantees", "sold strictly as-is"],
+            &["no remedy", "including statutory", "waives any right to repair", "no replacement or refund"],
+        ],
+        suppress_if_any: &[
+            "does not affect your statutory rights",
+            "statutory warranty remains unaffected",
+            "to the extent permitted by mandatory law",
+        ],
+        explanation: "Purports to strip non-waivable EU/UK statutory conformity, repair, replacement, and refund guarantees.",
+        redline: "Add explicit savings clause: 'Nothing in this agreement excludes or limits your mandatory statutory conformity or warranty rights.'",
+        statute: "Directive (EU) 2019/771 Art. 10 & 21; UK Consumer Rights Act 2015 s.9-11 & s.31",
+    },
+    ClauseRule {
+        id: "EU-05",
+        family: "eu_consumer",
+        title: "Waiver of 14-day EU/UK distance-selling withdrawal right",
+        severity: Severity::High,
+        required_groups: &[
+            &["right of withdrawal", "cooling-off period", "14-day", "fourteen day"],
+            &["waive", "no cooling-off", "not applicable", "forfeit withdrawal"],
+        ],
+        suppress_if_any: &[
+            "express prior consent for immediate digital performance",
+            "model withdrawal form",
+            "may withdraw within 14 days",
+        ],
+        explanation: "Strips the statutory 14-day EU/UK distance-contract cancellation right without lawful digital-content acknowledgement.",
+        redline: "Preserve the 14-day statutory withdrawal period and include the standard EU/UK withdrawal form.",
+        statute: "EU Consumer Rights Directive 2011/83/EU Art. 9 & Art. 16(m); UK CCR 2013 Reg. 29",
+    },
+    ClauseRule {
+        id: "EU-06",
+        family: "eu_consumer",
+        title: "Foreign exclusive jurisdiction stripping home-country consumer courts",
+        severity: Severity::High,
+        required_groups: &[
+            &["exclusive jurisdiction", "sole venue", "courts of delaware", "courts of california"],
+            &["irrevocably submits", "waives any objection to venue", "consumer", "worldwide users"],
+        ],
+        suppress_if_any: &[
+            "mandatory consumer protection laws of your country of residence",
+            "courts of your habitual residence",
+        ],
+        explanation: "Forces EU/UK individuals into distant foreign courts, contradicting mandatory consumer forum protections.",
+        redline: "Preserve the consumer's right to bring claims in the courts of their country of habitual residence under mandatory local consumer law.",
+        statute: "Brussels Ia Regulation (EU) 1215/2012 Art. 18-19; EU Directive 93/13/EEC Annex 1(q)",
+    },
+    ClauseRule {
+        id: "EU-07",
+        family: "eu_consumer",
+        title: "Unilateral contract assignment weakening customer guarantees",
+        severity: Severity::Medium,
+        required_groups: &[
+            &["assign this agreement", "transfer our rights and obligations"],
+            &["without your consent", "without notice", "to any third party"],
+        ],
+        suppress_if_any: &[
+            "without reducing your guarantees",
+            "does not diminish customer rights",
+            "prior written consent",
+        ],
+        explanation: "Allows unilateral assignment to an unknown third party without preserving existing guarantees or exit rights.",
+        redline: "Require that any assignment shall not reduce customer guarantees and grant termination rights upon assignment to an unrelated third party.",
+        statute: "EU Directive 93/13/EEC Annex 1(p); UK CRA 2015 Sch. 2 para. 19",
+    },
+    ClauseRule {
+        id: "EU-08",
+        family: "eu_consumer",
+        title: "Missing GDPR Art. 28 processor or Art. 46 transfer safeguards",
+        severity: Severity::High,
+        required_groups: &[
+            &["international data transfer", "transfer personal data outside the eea", "sub-processors"],
+            &["without safeguards", "no data processing addendum", "waive standard contractual clauses", "without prior notice"],
+        ],
+        suppress_if_any: &[
+            "standard contractual clauses",
+            "eu-us data privacy framework",
+            "adequacy decision",
+            "gdpr article 28",
+        ],
+        explanation: "Transfers EEA/UK personal data abroad or engages sub-processors without GDPR Art. 28/46 safeguards.",
+        redline: "Incorporate a GDPR Art. 28 Data Processing Addendum, EU Standard Contractual Clauses (2021/914), and 30-day prior notice for new sub-processors.",
+        statute: "GDPR Art. 28 & Art. 46 (Commission Implementing Decision 2021/914)",
+    },
 ];
 
 pub fn audit_text(text: &str) -> AuditReport {
+    audit_text_with_playbook(text, None)
+}
+
+pub fn audit_text_with_playbook(text: &str, playbook: Option<&Playbook>) -> AuditReport {
     let chunks = split_clauses(text);
-    audit_chunks(&chunks)
+    audit_chunks_with_playbook(&chunks, playbook)
 }
 
 pub fn audit_chunks(chunks: &[ClauseChunk]) -> AuditReport {
+    audit_chunks_with_playbook(chunks, None)
+}
+
+pub fn audit_chunks_with_playbook(
+    chunks: &[ClauseChunk],
+    playbook: Option<&Playbook>,
+) -> AuditReport {
     let mut findings = Vec::new();
     let mut suppressed = 0usize;
-    let mut seen_rules = std::collections::BTreeSet::new();
+    let mut seen_rules: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
 
     for chunk in chunks {
         let lower = chunk.text.to_lowercase();
         for rule in RULES {
+            if let Some(pb) = playbook {
+                if pb.disable.contains(rule.id) {
+                    continue;
+                }
+            }
             if seen_rules.contains(rule.id) {
                 continue;
             }
@@ -637,23 +793,63 @@ pub fn audit_chunks(chunks: &[ClauseChunk]) -> AuditReport {
                 suppressed += 1;
                 continue;
             }
-            seen_rules.insert(rule.id);
+            seen_rules.insert(rule.id.to_string());
             let excerpt: String = chunk.text.chars().take(180).collect();
             findings.push(Finding {
-                rule_id: rule.id,
-                family: rule.family,
-                title: rule.title,
+                rule_id: rule.id.to_string(),
+                family: rule.family.to_string(),
+                title: rule.title.to_string(),
                 severity: rule.severity,
                 line: chunk.line,
                 excerpt,
-                explanation: rule.explanation,
-                redline: rule.redline,
-                statute: rule.statute,
+                explanation: rule.explanation.to_string(),
+                redline: rule.redline.to_string(),
+                statute: rule.statute.to_string(),
             });
+        }
+
+        if let Some(pb) = playbook {
+            for rule in &pb.rules {
+                if pb.disable.contains(&rule.id) || seen_rules.contains(&rule.id) {
+                    continue;
+                }
+                let all_groups_match = rule
+                    .required_groups
+                    .iter()
+                    .all(|grp| grp.iter().any(|kw| lower.contains(kw.as_str())));
+                if !all_groups_match {
+                    continue;
+                }
+                if rule
+                    .suppress_if_any
+                    .iter()
+                    .any(|s| lower.contains(s.as_str()))
+                {
+                    suppressed += 1;
+                    continue;
+                }
+                seen_rules.insert(rule.id.clone());
+                let excerpt: String = chunk.text.chars().take(180).collect();
+                findings.push(Finding {
+                    rule_id: rule.id.clone(),
+                    family: rule.family.clone(),
+                    title: rule.title.clone(),
+                    severity: rule.severity,
+                    line: chunk.line,
+                    excerpt,
+                    explanation: rule.explanation.clone(),
+                    redline: rule.redline.clone(),
+                    statute: rule.statute.clone(),
+                });
+            }
         }
     }
 
-    findings.sort_by(|a, b| b.severity.cmp(&a.severity).then_with(|| a.line.cmp(&b.line)));
+    findings.sort_by(|a, b| {
+        b.severity
+            .cmp(&a.severity)
+            .then_with(|| a.line.cmp(&b.line))
+    });
     let raw_score: u32 = findings.iter().map(|f| f.severity.weight()).sum();
     AuditReport {
         risk_score: raw_score.min(100),

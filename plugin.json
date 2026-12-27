@@ -1,6 +1,6 @@
 {
   "name": "unclause",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Offline contract, Terms-of-Service, and itemized medical/vendor invoice auditor in Rust.",
   "logo": "assets/logo.svg"
 }

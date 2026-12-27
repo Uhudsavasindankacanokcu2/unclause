@@ -406,7 +406,9 @@ impl BillAudit {
 
     pub fn format_dispute_letter(&self) -> String {
         let mut out = String::new();
-        out.push_str("Subject: Formal Request for Itemized Billing Audit and Charge Adjustment\n\n");
+        out.push_str(
+            "Subject: Formal Request for Itemized Billing Audit and Charge Adjustment\n\n",
+        );
         out.push_str("To Billing & Patient Financial Services,\n\n");
         out.push_str(&format!(
             "I am formally disputing ${:.2} of the ${:.2} billed across {} line items based on the following billing discrepancies:\n\n",

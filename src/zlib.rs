@@ -203,14 +203,14 @@ pub fn inflate_raw(data: &[u8]) -> Result<Vec<u8>, String> {
                         256 => break,
                         257..=285 => {
                             let idx = (sym - 257) as usize;
-                            let length = LEN_BASE[idx] as usize
-                                + br.read_bits(LEN_EXTRA[idx])? as usize;
+                            let length =
+                                LEN_BASE[idx] as usize + br.read_bits(LEN_EXTRA[idx])? as usize;
                             let dsym = dist_tbl.decode(&mut br)? as usize;
                             if dsym >= 30 {
                                 return Err("invalid distance symbol".into());
                             }
-                            let dist = DIST_BASE[dsym] as usize
-                                + br.read_bits(DIST_EXTRA[dsym])? as usize;
+                            let dist =
+                                DIST_BASE[dsym] as usize + br.read_bits(DIST_EXTRA[dsym])? as usize;
                             if dist == 0 || dist > out.len() {
                                 return Err("invalid back-reference distance".into());
                             }

@@ -18,10 +18,13 @@ pub fn run_stop_hook(fail_on: Severity) -> io::Result<i32> {
         .filter(|f| f.severity >= fail_on)
         .collect();
     if blocked.is_empty() {
-        println!("{{\"decision\":\"allow\",\"risk_score\":{}}}", report.risk_score);
+        println!(
+            "{{\"decision\":\"allow\",\"risk_score\":{}}}",
+            report.risk_score
+        );
         Ok(0)
     } else {
-        let ids: Vec<String> = blocked.iter().map(|f| escape_json(f.rule_id)).collect();
+        let ids: Vec<String> = blocked.iter().map(|f| escape_json(&f.rule_id)).collect();
         println!(
             "{{\"decision\":\"block\",\"risk_score\":{},\"blocked_rules\":[{}]}}",
             report.risk_score,

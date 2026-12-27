@@ -39,15 +39,15 @@ pub fn format_report_json(path: &str, report: &AuditReport) -> String {
         .map(|f| {
             format!(
                 "{{\"rule_id\":{},\"family\":{},\"severity\":{},\"line\":{},\"title\":{},\"explanation\":{},\"excerpt\":{},\"redline\":{},\"statute\":{}}}",
-                escape_json(f.rule_id),
-                escape_json(f.family),
+                escape_json(&f.rule_id),
+                escape_json(&f.family),
                 escape_json(f.severity.as_str()),
                 f.line,
-                escape_json(f.title),
-                escape_json(f.explanation),
+                escape_json(&f.title),
+                escape_json(&f.explanation),
                 escape_json(&f.excerpt),
-                escape_json(f.redline),
-                escape_json(f.statute)
+                escape_json(&f.redline),
+                escape_json(&f.statute)
             )
         })
         .collect();
@@ -84,7 +84,10 @@ pub fn format_redline_markdown(path: &str, report: &AuditReport) -> String {
         out.push_str(&format!("**Issue ({})**: {}\n\n", f.rule_id, f.explanation));
         out.push_str(&format!("> {}\n\n", f.excerpt));
         out.push_str(&format!("**Proposed Replacement:** {}\n\n", f.redline));
-        out.push_str(&format!("**Statutory / Standard Basis:** {}\n\n", f.statute));
+        out.push_str(&format!(
+            "**Statutory / Standard Basis:** {}\n\n",
+            f.statute
+        ));
     }
     out
 }
@@ -96,9 +99,9 @@ pub fn format_report_sarif(path: &str, report: &AuditReport) -> String {
         .map(|f| {
             format!(
                 "{{\"id\":{},\"name\":{},\"shortDescription\":{{\"text\":{}}},\"help\":{{\"text\":{}}}}}",
-                escape_json(f.rule_id),
-                escape_json(f.rule_id),
-                escape_json(f.title),
+                escape_json(&f.rule_id),
+                escape_json(&f.rule_id),
+                escape_json(&f.title),
                 escape_json(&format!("{} ({})", f.redline, f.statute))
             )
         })
@@ -109,7 +112,7 @@ pub fn format_report_sarif(path: &str, report: &AuditReport) -> String {
         .map(|f| {
             format!(
                 "{{\"ruleId\":{},\"level\":{},\"message\":{{\"text\":{}}},\"locations\":[{{\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{}}},\"region\":{{\"startLine\":{}}}}}}}]}}",
-                escape_json(f.rule_id),
+                escape_json(&f.rule_id),
                 escape_json(f.severity.sarif_level()),
                 escape_json(&format!("{}: {}", f.title, f.explanation)),
                 escape_json(path),
@@ -118,7 +121,7 @@ pub fn format_report_sarif(path: &str, report: &AuditReport) -> String {
         })
         .collect();
     format!(
-        "{{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"unclause\",\"version\":\"1.0.0\",\"rules\":[{}]}}}},\"results\":[{}]}}]}}",
+        "{{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"unclause\",\"version\":\"1.1.0\",\"rules\":[{}]}}}},\"results\":[{}]}}]}}",
         rules_json.join(","),
         results_json.join(",")
     )

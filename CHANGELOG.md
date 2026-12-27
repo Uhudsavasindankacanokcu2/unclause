@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.0 - 2026-12-27
+
+- Added EU/UK Unfair Contract Terms rule pack (`EU-01..08`, Directive 93/13/EEC, UK CRA 2015, Directive (EU) 2019/771, Directive 2011/83/EU, Brussels Ia Reg. 1215/2012, GDPR Art. 28/46), expanding built-in coverage from 36 to 44 clause rules (`Closes #2`).
+- Added zero-crate JSON and TOML corporate playbook rule overlay (`--rules <playbook.json|.toml>`) supporting custom rules and built-in rule disabling across `scan`, `redline`, `diff`, `rules`, and MCP (`Closes #1`).
+- Expanded self-test suite from `18/18` to `22/22` tests.
+
 ## v1.0.0 - 2026-12-27
 
 - Initial zero-dependency Rust release (`522 KB` stripped binary, `0` crates).

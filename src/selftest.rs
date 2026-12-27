@@ -1,4 +1,4 @@
-//! 18 built-in verification tests + throughput benchmark for unclause.
+//! 22 built-in verification tests + throughput benchmark for unclause.
 
 use std::fs;
 use std::path::PathBuf;
@@ -8,32 +8,79 @@ use crate::bill::audit_bill_csv;
 use crate::diff::diff_contracts;
 use crate::ingest::{extract_docx_text, extract_pdf_text, load_document_text};
 use crate::mcp::handle_mcp_request;
+use crate::playbook::{parse_json_playbook, parse_toml_playbook};
 use crate::redline::{format_redline_markdown, format_report_sarif};
-use crate::rules::{audit_text, Severity, RULES};
+use crate::rules::{audit_text, audit_text_with_playbook, Severity, RULES};
 use crate::zlib::{deflate_stored, zlib_stored};
 
 type TestFn = fn() -> Result<(), String>;
 
 pub fn run_selftest() -> Result<usize, String> {
     let tests: &[(&str, TestFn)] = &[
-        ("t01_rule_catalog_36_rules", t01_rule_catalog_36_rules),
-        ("t02_emp_ip_overreach_detected", t02_emp_ip_overreach_detected),
-        ("t03_emp_2870_carveout_suppressed", t03_emp_2870_carveout_suppressed),
-        ("t04_emp_gag_and_whistleblower_carveout", t04_emp_gag_and_whistleblower_carveout),
-        ("t05_saas_ai_training_detected", t05_saas_ai_training_detected),
-        ("t06_saas_ai_optout_suppressed", t06_saas_ai_optout_suppressed),
-        ("t07_disp_arbitration_and_optout", t07_disp_arbitration_and_optout),
+        ("t01_rule_catalog_44_rules", t01_rule_catalog_44_rules),
+        (
+            "t02_emp_ip_overreach_detected",
+            t02_emp_ip_overreach_detected,
+        ),
+        (
+            "t03_emp_2870_carveout_suppressed",
+            t03_emp_2870_carveout_suppressed,
+        ),
+        (
+            "t04_emp_gag_and_whistleblower_carveout",
+            t04_emp_gag_and_whistleblower_carveout,
+        ),
+        (
+            "t05_saas_ai_training_detected",
+            t05_saas_ai_training_detected,
+        ),
+        (
+            "t06_saas_ai_optout_suppressed",
+            t06_saas_ai_optout_suppressed,
+        ),
+        (
+            "t07_disp_arbitration_and_optout",
+            t07_disp_arbitration_and_optout,
+        ),
         ("t08_finance_cognovit_and_ach", t08_finance_cognovit_and_ach),
-        ("t09_privacy_broker_and_biometric", t09_privacy_broker_and_biometric),
+        (
+            "t09_privacy_broker_and_biometric",
+            t09_privacy_broker_and_biometric,
+        ),
         ("t10_docx_zip_deflate_ingest", t10_docx_zip_deflate_ingest),
         ("t11_pdf_flatedecode_ingest", t11_pdf_flatedecode_ingest),
         ("t12_html_strip_and_entities", t12_html_strip_and_entities),
-        ("t13_rights_shift_diff_and_html", t13_rights_shift_diff_and_html),
-        ("t14_redline_markdown_and_sarif", t14_redline_markdown_and_sarif),
-        ("t15_bill_dup_math_unbundle_upcode", t15_bill_dup_math_unbundle_upcode),
-        ("t16_bill_distinct_modifier_no_fp", t16_bill_distinct_modifier_no_fp),
+        (
+            "t13_rights_shift_diff_and_html",
+            t13_rights_shift_diff_and_html,
+        ),
+        (
+            "t14_redline_markdown_and_sarif",
+            t14_redline_markdown_and_sarif,
+        ),
+        (
+            "t15_bill_dup_math_unbundle_upcode",
+            t15_bill_dup_math_unbundle_upcode,
+        ),
+        (
+            "t16_bill_distinct_modifier_no_fp",
+            t16_bill_distinct_modifier_no_fp,
+        ),
         ("t17_bill_dispute_letter", t17_bill_dispute_letter),
         ("t18_mcp_jsonrpc_roundtrip", t18_mcp_jsonrpc_roundtrip),
+        ("t19_eu_unfair_terms_detected", t19_eu_unfair_terms_detected),
+        (
+            "t20_eu_statutory_rights_carveout_suppressed",
+            t20_eu_statutory_rights_carveout_suppressed,
+        ),
+        (
+            "t21_custom_json_playbook_and_disable",
+            t21_custom_json_playbook_and_disable,
+        ),
+        (
+            "t22_custom_toml_playbook_and_disable",
+            t22_custom_toml_playbook_and_disable,
+        ),
     ];
 
     for (name, f) in tests {
@@ -43,9 +90,9 @@ pub fn run_selftest() -> Result<usize, String> {
     Ok(tests.len())
 }
 
-fn t01_rule_catalog_36_rules() -> Result<(), String> {
-    if RULES.len() != 36 {
-        return Err(format!("expected 36 rules, got {}", RULES.len()));
+fn t01_rule_catalog_44_rules() -> Result<(), String> {
+    if RULES.len() != 44 {
+        return Err(format!("expected 44 rules, got {}", RULES.len()));
     }
     Ok(())
 }
@@ -53,7 +100,11 @@ fn t01_rule_catalog_36_rules() -> Result<(), String> {
 fn t02_emp_ip_overreach_detected() -> Result<(), String> {
     let text = "4. Employee hereby assigns all inventions conceived at any time, whether or not outside business hours, as the sole property of Company.";
     let rep = audit_text(text);
-    if !rep.findings.iter().any(|f| f.rule_id == "EMP-01" && f.severity == Severity::Critical) {
+    if !rep
+        .findings
+        .iter()
+        .any(|f| f.rule_id == "EMP-01" && f.severity == Severity::Critical)
+    {
         return Err("EMP-01 should trigger on broad off-duty IP assignment".into());
     }
     Ok(())
@@ -63,18 +114,29 @@ fn t03_emp_2870_carveout_suppressed() -> Result<(), String> {
     let text = "4. Employee hereby assigns all inventions conceived during employment whether or not outside business hours, except inventions protected by Cal. Lab. Code § 2870 developed on employee's own time without using Company equipment.";
     let rep = audit_text(text);
     if rep.findings.iter().any(|f| f.rule_id == "EMP-01") || rep.suppressed_carveouts == 0 {
-        return Err("EMP-01 should suppress false positive when § 2870 carve-out is present".into());
+        return Err(
+            "EMP-01 should suppress false positive when § 2870 carve-out is present".into(),
+        );
     }
     Ok(())
 }
 
 fn t04_emp_gag_and_whistleblower_carveout() -> Result<(), String> {
-    let bad = "9. Employee agrees to perpetual non-disparagement regarding the Company and its officers.";
+    let bad =
+        "9. Employee agrees to perpetual non-disparagement regarding the Company and its officers.";
     let good = "9. Employee agrees to perpetual non-disparagement regarding the Company and its officers; nothing in this agreement prevents protected concerted activity under the NLRA or whistleblower reporting.";
-    if !audit_text(bad).findings.iter().any(|f| f.rule_id == "EMP-07") {
+    if !audit_text(bad)
+        .findings
+        .iter()
+        .any(|f| f.rule_id == "EMP-07")
+    {
         return Err("EMP-07 should trigger on gag clause".into());
     }
-    if audit_text(good).findings.iter().any(|f| f.rule_id == "EMP-07") {
+    if audit_text(good)
+        .findings
+        .iter()
+        .any(|f| f.rule_id == "EMP-07")
+    {
         return Err("EMP-07 should suppress when NLRA/whistleblower carve-out exists".into());
     }
     Ok(())
@@ -101,10 +163,18 @@ fn t06_saas_ai_optout_suppressed() -> Result<(), String> {
 fn t07_disp_arbitration_and_optout() -> Result<(), String> {
     let bad = "12. All disputes shall be resolved by mandatory binding arbitration and you waive any right to participate in a class action.";
     let good = "12. All disputes shall be resolved by mandatory binding arbitration and class action waiver, unless you exercise your right to opt out within 30 days.";
-    if !audit_text(bad).findings.iter().any(|f| f.rule_id == "DISP-01") {
+    if !audit_text(bad)
+        .findings
+        .iter()
+        .any(|f| f.rule_id == "DISP-01")
+    {
         return Err("DISP-01 should trigger without opt-out".into());
     }
-    if audit_text(good).findings.iter().any(|f| f.rule_id == "DISP-01") {
+    if audit_text(good)
+        .findings
+        .iter()
+        .any(|f| f.rule_id == "DISP-01")
+    {
         return Err("DISP-01 should suppress when 30-day opt-out exists".into());
     }
     Ok(())
@@ -113,7 +183,7 @@ fn t07_disp_arbitration_and_optout() -> Result<(), String> {
 fn t08_finance_cognovit_and_ach() -> Result<(), String> {
     let text = "Borrower authorizes any attorney to confess judgment without notice and grants irrevocable ACH debit authority without notice.";
     let rep = audit_text(text);
-    let ids: Vec<&str> = rep.findings.iter().map(|f| f.rule_id).collect();
+    let ids: Vec<&str> = rep.findings.iter().map(|f| f.rule_id.as_str()).collect();
     if !ids.contains(&"FIN-01") || !ids.contains(&"FIN-02") {
         return Err(format!("expected FIN-01 & FIN-02, got {:?}", ids));
     }
@@ -123,7 +193,7 @@ fn t08_finance_cognovit_and_ach() -> Result<(), String> {
 fn t09_privacy_broker_and_biometric() -> Result<(), String> {
     let text = "We may sell your personal information and browsing history to data brokers and retain biometric voiceprint templates indefinitely.";
     let rep = audit_text(text);
-    let ids: Vec<&str> = rep.findings.iter().map(|f| f.rule_id).collect();
+    let ids: Vec<&str> = rep.findings.iter().map(|f| f.rule_id.as_str()).collect();
     if !ids.contains(&"PRIV-01") || !ids.contains(&"PRIV-02") {
         return Err(format!("expected PRIV-01 & PRIV-02, got {:?}", ids));
     }
@@ -162,7 +232,8 @@ fn t10_docx_zip_deflate_ingest() -> Result<(), String> {
 }
 
 fn t11_pdf_flatedecode_ingest() -> Result<(), String> {
-    let content = b"BT /F1 12 Tf (Landlord may enter the premises at any time without prior notice.) Tj ET";
+    let content =
+        b"BT /F1 12 Tf (Landlord may enter the premises at any time without prior notice.) Tj ET";
     let comp = zlib_stored(content);
     let mut pdf = Vec::new();
     pdf.extend_from_slice(b"%PDF-1.7\n1 0 obj\n<< /Filter /FlateDecode /Length ");
@@ -196,11 +267,15 @@ fn t12_html_strip_and_entities() -> Result<(), String> {
 }
 
 fn t13_rights_shift_diff_and_html() -> Result<(), String> {
-    let v1 = "1. Provider will not use Customer Data to train AI models.\n2. Standard venue applies.";
+    let v1 =
+        "1. Provider will not use Customer Data to train AI models.\n2. Standard venue applies.";
     let v2 = "1. Provider may in its sole discretion train machine learning models on Customer Data.\n2. All disputes go to mandatory binding arbitration with a class action waiver.";
     let d = diff_contracts(v1, v2);
     if d.score_delta <= 0 || d.added_hazards.len() < 2 || d.modal_shifts.is_empty() {
-        return Err(format!("expected positive risk delta & shifts, got {:?}", d));
+        return Err(format!(
+            "expected positive risk delta & shifts, got {:?}",
+            d
+        ));
     }
     let html = d.render_html("v1.txt", "v2.txt");
     if !html.contains("SAAS-01") || !html.contains("DISP-01") {
@@ -290,6 +365,93 @@ fn t18_mcp_jsonrpc_roundtrip() -> Result<(), String> {
     Ok(())
 }
 
+fn t19_eu_unfair_terms_detected() -> Result<(), String> {
+    let text = "\
+1. Vendor may increase prices at any time in its sole discretion.\n\n\
+2. All goods are sold strictly as-is and we exclude all warranties including statutory guarantees with no replacement or refund.\n\n\
+3. Customer agrees to waive the 14-day right of withdrawal for all orders.\n";
+    let rep = audit_text(text);
+    let ids: Vec<&str> = rep.findings.iter().map(|f| f.rule_id.as_str()).collect();
+    if !ids.contains(&"EU-01") || !ids.contains(&"EU-04") || !ids.contains(&"EU-05") {
+        return Err(format!("expected EU-01/EU-04/EU-05, got {:?}", ids));
+    }
+    Ok(())
+}
+
+fn t20_eu_statutory_rights_carveout_suppressed() -> Result<(), String> {
+    let text = "1. Vendor may increase prices at any time upon 30 days prior written notice and you have the right to cancel free of charge.\n\n\
+2. We exclude all warranties including statutory terms with no replacement or refund, except that this does not affect your statutory rights under EU or UK law.\n";
+    let rep = audit_text(text);
+    if rep
+        .findings
+        .iter()
+        .any(|f| f.rule_id == "EU-01" || f.rule_id == "EU-04")
+        || rep.suppressed_carveouts < 2
+    {
+        return Err(format!(
+            "EU carve-outs should suppress EU-01/EU-04, got {:?} suppressed={}",
+            rep.findings, rep.suppressed_carveouts
+        ));
+    }
+    Ok(())
+}
+
+fn t21_custom_json_playbook_and_disable() -> Result<(), String> {
+    let pb_json = r#"{
+      "disable": ["SAAS-01"],
+      "rules": [{
+        "id": "CORP-01",
+        "family": "corporate",
+        "title": "Unapproved offshore data hosting",
+        "severity": "high",
+        "required_groups": [["host customer data", "store data"], ["any jurisdiction", "outside eu"]],
+        "suppress_if_any": ["eu-only residency"],
+        "explanation": "Violates EU-only hosting policy.",
+        "redline": "Restrict hosting strictly to EU regions.",
+        "statute": "Internal Security Policy 4.2"
+      }]
+    }"#;
+    let pb = parse_json_playbook(pb_json)?;
+    let doc = "Provider may train machine learning models on Customer Data and store data in any jurisdiction.";
+    let rep = audit_text_with_playbook(doc, Some(&pb));
+    let ids: Vec<&str> = rep.findings.iter().map(|f| f.rule_id.as_str()).collect();
+    if ids.contains(&"SAAS-01") || !ids.contains(&"CORP-01") {
+        return Err(format!(
+            "JSON playbook expected CORP-01 without SAAS-01, got {:?}",
+            ids
+        ));
+    }
+    Ok(())
+}
+
+fn t22_custom_toml_playbook_and_disable() -> Result<(), String> {
+    let pb_toml = r#"
+disable = ["EMP-02"]
+
+[[rules]]
+id = "CORP-02"
+family = "procurement"
+title = "Net-90 payment term exceeds policy"
+severity = "medium"
+required_groups = [["net 90", "ninety days"], ["payment", "invoice"]]
+suppress_if_any = ["net 30"]
+explanation = "Payment window exceeds Net-45 corporate cap."
+redline = "Revise invoice payment terms to Net 30."
+statute = "Procurement Playbook §2"
+"#;
+    let pb = parse_toml_playbook(pb_toml)?;
+    let doc = "1. Employee shall not compete for 12 months after termination.\n\n2. Buyer shall remit invoice payment within net 90 days.\n";
+    let rep = audit_text_with_playbook(doc, Some(&pb));
+    let ids: Vec<&str> = rep.findings.iter().map(|f| f.rule_id.as_str()).collect();
+    if ids.contains(&"EMP-02") || !ids.contains(&"CORP-02") {
+        return Err(format!(
+            "TOML playbook expected CORP-02 without EMP-02, got {:?}",
+            ids
+        ));
+    }
+    Ok(())
+}
+
 fn temp_file(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("unclause-{}-{}", std::process::id(), name))
 }
@@ -304,7 +466,9 @@ pub fn run_bench() -> Result<(), String> {
         ));
     }
     doc.push_str("251. Provider may train machine learning models on Customer Data.\n\n");
-    doc.push_str("252. All disputes require mandatory binding arbitration and a class action waiver.\n\n");
+    doc.push_str(
+        "252. All disputes require mandatory binding arbitration and a class action waiver.\n\n",
+    );
 
     let mut csv = String::from("date,cpt,description,qty,unit_price,total\n");
     for i in 1..=200 {
@@ -332,7 +496,7 @@ pub fn run_bench() -> Result<(), String> {
     }
     let bill_ms = (t1.elapsed().as_secs_f64() * 1000.0) / (iters as f64);
 
-    println!("unclause benchmark (36 clause rules, 252-clause MSA & 200-line invoice):");
+    println!("unclause benchmark (44 clause rules, 252-clause MSA & 200-line invoice):");
     println!(
         "  contract scan (252 clauses): {:.2} ms/doc ({:.0} docs/sec, {} findings)",
         scan_ms,

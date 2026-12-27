@@ -54,7 +54,10 @@ pub fn extract_json_id(src: &str) -> Option<String> {
 pub fn extract_json_bool(src: &str, key: &str) -> Option<bool> {
     let needle = format!("\"{}\"", key);
     let idx = src.find(&needle)?;
-    let rest = src[idx + needle.len()..].trim_start().strip_prefix(':')?.trim_start();
+    let rest = src[idx + needle.len()..]
+        .trim_start()
+        .strip_prefix(':')?
+        .trim_start();
     if rest.starts_with("true") {
         Some(true)
     } else if rest.starts_with("false") {
